@@ -1,0 +1,1 @@
+export HPCC_PATH="/netapp/pytorch/hpcc_env/protein/tdriver/577/mxc500-20231107-577/opt/hpcc-20231107-577/"
