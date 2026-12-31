@@ -1,70 +1,145 @@
 # apex-mars
 
-## 概述
+[中文版](README_CN.md)
 
-apex 是 PyTorch 的混合精度与分布式训练工具库，提供融合优化器（FusedAdam/FusedSGD 等）、
-融合归一化层（FusedLayerNorm/FusedRMSNorm）、融合 MLP/Dense 与融合 softmax 等训练加速组件。
-本仓库是 apex 的 Mars HTHPCC（hpcc）源码移植版：保持 apex 算法与接口，完成到 hpcc 工具链
-（`htcc` 编译器 + `cu-bridge` CUDA 兼容层）的适配，并已在真实 Mars GPU 上完成编译与功能验证。
+## 1. Overview
 
-> 上游源：[NVIDIA/apex](https://github.com/NVIDIA/apex)（BSD-3-Clause）。
-> **Mars 版本**：`apex0.1-hpcc3.10.2.6`——
-> 本仓发布版本标识；其余版本线信息见 tags 与 [AGENTS.md](AGENTS.md)。
+apex is a PyTorch utility library for mixed-precision and distributed training, providing
+fused optimizers (FusedAdam / FusedSGD), fused normalization layers (FusedLayerNorm /
+FusedRMSNorm), fused MLP / dense layers and fused softmax kernels for training acceleration.
+This repository is the Mars HTHPCC (hpcc) source port of apex: it keeps the apex algorithms
+and interfaces, adapts the build to the hpcc toolchain (`htcc` compiler + `cu-bridge` CUDA
+compatibility layer), and has been built and functionally verified on a real Mars GPU.
 
-## 特性
+> Upstream source: [NVIDIA/apex](https://github.com/NVIDIA/apex) (BSD-3-Clause).
 
-**支持**：
-- 融合归一化层：FusedLayerNorm（前向/反向，fp16/fp32）与 FusedRMSNorm（前向，fp16），真卡验证
-- 融合优化器：FusedAdam / FusedSGD（与 torch.optim 参考 20 步对齐，真卡验证）
-- 融合扩展模块：`amp_C`、`apex_C`、`fused_dense_cuda`、`fused_layer_norm_cuda`、
-  `fused_rotary_positional_embedding`、`fused_weight_gradient_mlp_cuda`、
-  `generic_scaled_masked_softmax_cuda`、`mlp_cuda`、`scaled_masked_softmax_cuda`、
-  `scaled_softmax_cuda`、`scaled_upper_triang_masked_softmax_cuda`、`syncbn`（12 个扩展）
+### Versions
 
-**不支持 / 已知限制**：
-- `group_norm_cuda`、`fast_layer_norm`（contrib 扩展）未纳入：内核内联汇编的 64 位寄存器
-  约束当前 htcc 工具链不支持（细节见 AGENTS.md）
-- `grouped_gemm_cuda`、`fused_swiglu_cuda` 不在本仓库源码范围内（上游较新快照才引入）
-- `syncbn` 扩展已编译，但 SyncBatchNorm 功能验证需多卡分布式环境，未覆盖
-
-**分支与版本特性**：
-
-| 分支 | 版本 | 特性要点 |
+| Branch | Version | Highlights |
 |---|---|---|
-| `main` | 0.1 | 当前版本线：完整融合算子移植 + 真卡功能验证 |
-| `2.25.2` | 2.25.2 | 源线存档 |
+| `main` | 0.1 | Current version line: full fused-operator port + on-device functional verification + performance baseline |
+| `2.25.2` | 2.25.2 | Source-line archive |
 
-## 编译
+> Version line and release identifiers are recorded in [AGENTS.md](AGENTS.md) and in tags;
+> this table lists upstream versions only.
 
-前置条件：HPCC SDK（`htcc` + `tools/cu-bridge`）、Mars 版 PyTorch（Python venv）、
-构建依赖 packaging/wheel/ninja/setuptools；完整环境与包装目录见 AGENTS.md。
+## 2. Features
+
+**Supported**:
+
+1. Fused normalization layers: FusedLayerNorm (forward / backward, fp16 / fp32) and
+   FusedRMSNorm (forward, fp16), verified on a real Mars GPU.
+2. Fused optimizers: FusedAdam / FusedSGD, 20-step parameter alignment against the
+   torch.optim reference, verified on a real Mars GPU.
+3. Twelve fused extension modules: `amp_C`, `apex_C`, `fused_dense_cuda`,
+   `fused_layer_norm_cuda`, `fused_rotary_positional_embedding`,
+   `fused_weight_gradient_mlp_cuda`, `generic_scaled_masked_softmax_cuda`, `mlp_cuda`,
+   `scaled_masked_softmax_cuda`, `scaled_softmax_cuda`,
+   `scaled_upper_triang_masked_softmax_cuda`, `syncbn`.
+
+**Not supported / known limits**:
+
+1. `group_norm_cuda` and `fast_layer_norm` (contrib extensions) are not included: their
+   kernels use a 64-bit register constraint in inline assembly that the current htcc
+   toolchain does not support (details in [AGENTS.md](AGENTS.md)).
+2. `grouped_gemm_cuda` and `fused_swiglu_cuda` are out of scope for this repository
+   (introduced only in newer upstream snapshots).
+3. The `syncbn` extension builds, but SyncBatchNorm functional verification requires a
+   multi-GPU distributed environment and is not covered.
+
+## 3. Functionality
+
+Core capabilities / use cases:
+
+1. Drop-in fused optimizers for training loops (FusedAdam / FusedSGD as torch.optim
+   replacements).
+2. Fused LayerNorm / RMSNorm layers for transformer-style models.
+3. Fused MLP / dense layers and fused dense weight-gradient paths.
+4. Scaled masked softmax family (including upper-triangular masked variants) and rotary
+   positional embeddings.
+5. Mixed-precision support via the `amp_C` extension.
+
+**Test coverage** (what the project has, what is tested):
+
+| Category | Coverage | Detail |
+|---|---|---|
+| Operators / fused kernels | 6/6 (100%) | All on-device verification items in `test_apex_mars.py` pass |
+| Function API | 4/4 (100%) | FusedLayerNorm / FusedRMSNorm / FusedAdam / FusedSGD verified |
+
+> Per-item pass criteria and measured values: [AGENTS.md](AGENTS.md);
+> performance baseline: [mars/PERF.md](mars/PERF.md).
+
+## 4. Prompts
+
+Copy the prompt below to an AI agent (full version and constraints:
+[mars/PROMPT.md](mars/PROMPT.md)):
+
+```text
+Install and verify apex-mars on a Mars HTHPCC real-device environment. Execute the steps
+in order, report the result of each step, and stop on the first failure:
+1. Detect the environment: check the GPU driver and HTHPCC SDK presence;
+2. Fetch the source: clone this repository;
+3. Build: export HPCC_PATH / CUDA_HOME / APEX_TORCH_LOCATION, then
+   `python setup.py bdist_wheel --cpp_ext --cuda_ext`;
+4. Install: `pip install --no-index --find-links <wheels-dir> dist/apex-*.whl`;
+5. Run the demo and verify: `CUDA_VISIBLE_DEVICES=0 python test_apex_mars.py`.
+```
+
+## 5. Build
 
 ```bash
 export HPCC_PATH=/opt/hpcc
 export CUDA_HOME=$HPCC_PATH/tools/cu-bridge
-export APEX_TORCH_LOCATION=<torch 包目录路径>
+export APEX_TORCH_LOCATION=<path to the torch package directory>
 python setup.py bdist_wheel --cpp_ext --cuda_ext
 ```
 
-完整构建环境、依赖与实机注意事项见 [AGENTS.md](AGENTS.md)。
+> Full build environment, dependencies and caveats: [mars/QUICK_START.md](mars/QUICK_START.md)
+> and [AGENTS.md](AGENTS.md); dependencies: section 8.
 
-## 验证
+## 6. Verification
 
 ```bash
+pip install --no-index --find-links <wheels-dir> dist/apex-*.whl
 CUDA_VISIBLE_DEVICES=0 python test_apex_mars.py
 ```
 
-测试条件：Mars GPU 真卡；FusedLayerNorm/FusedRMSNorm 前反向与 FusedAdam/FusedSGD 均与
-参考实现精度内一致；逐项测试数据在 [AGENTS.md](AGENTS.md)。
+> Detailed verification conditions and usage: [mars/QUICK_START.md](mars/QUICK_START.md);
+> per-item data: [AGENTS.md](AGENTS.md).
 
-## 运行
+## 7. Run (Demo)
 
-部署、Demo、模型与算子性能信息见 [AGENTS.md](AGENTS.md)。
+```bash
+pip install dist/apex-*.whl
+CUDA_VISIBLE_DEVICES=0 python test_apex_mars.py
+```
 
-## Release 情况
+> Upstream training examples (ImageNet / DCGAN / simple DDP) live in `examples/`;
+> detailed run notes: [mars/QUICK_START.md](mars/QUICK_START.md).
 
-各版本以 tag 发布，预编译 wheel 见附件；见 [Releases](../../releases) 页。
-许可与引用：见 [LICENSE](LICENSE)（BSD-3-Clause）；若对您的研究有帮助，请引用原始工作。
+## 8. Requirements
+
+**Hardware**: a Mars GPU.
+
+**Software**:
+
+1. Linux x86_64 with GCC ≤ 9.4 (newer GCC may hit header compatibility issues).
+2. HTHPCC SDK providing `htcc` and `tools/cu-bridge` (the exact build version is recorded
+   in [AGENTS.md](AGENTS.md)).
+3. Python 3.12 venv with the Mars build of PyTorch (CUDA DispatchKey; `device='cuda'`
+   is the GPU).
+
+**Build dependencies**: `packaging`, `wheel`, `ninja`, `setuptools`.
+
+> Dependency lists: [requirements.txt](requirements.txt) (upstream) and this repository's
+> build scripts.
+
+## 9. Release
+
+Each version is published as a tag with prebuilt wheel attachments; see the
+[Releases](../../releases) page.
+License and citation: see [LICENSE](LICENSE) (BSD-3-Clause); if this work helps your
+research, please cite the original work.
 
 ## Disclaimer / 免责声明
 

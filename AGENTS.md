@@ -50,7 +50,7 @@ pip install --no-index --find-links <wheels-dir> dist/apex-*.whl
 CUDA_VISIBLE_DEVICES=0 python test_apex_mars.py
 ```
 
-验证项与判过标准（Mars X201 实测全部通过）：
+验证项与判过标准（Mars GPU 真卡实测全部通过）：
 
 | 项目 | 判过标准 | 实测 |
 |---|---|---|
@@ -80,3 +80,9 @@ CUDA_VISIBLE_DEVICES=0 python test_apex_mars.py
 - `csrc/mlp.cpp`：dispatch 宏参数 `Tensor.type()` → `Tensor.scalar_type()`
   （torch 2.x 已移除隐式转换）。
 - 版本号后缀：`BUILD_VERSION` 环境变量（如 `0.1+mars<SDK>torch<ver>`）。
+
+## 审计记录
+
+| 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
+|---|---|---|---|---|---|
+| 2026-12-31 | 全树审计（推送前） | docs/readme-align-105 | AUDIT PASS | 真命中 2：README SDK 版本号、AGENTS.md X 系型号；误报 0 | 均已修复后重扫通过 |
